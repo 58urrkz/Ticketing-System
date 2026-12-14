@@ -27,12 +27,12 @@ Run `go test ./...` from this directory. To exercise MySQL and Redis, create a d
 
 For the existing k6 script, pass `-e BASE_URL=http://127.0.0.1:8082` and the organizer credentials. On a dedicated local load-test instance, set `RATE_LIMIT=false` to measure booking contention independently of the per-IP throttle.
 
-## v1.0 交付进度
+## v1.0.0 交付范围
 
 - Go + Gin、MySQL 8.4 和 Redis 通过默认 Compose 启动。原页面支持注册、登录、演出浏览、锁座、模拟付款、电子票和扫码验票。
-- 新增可选的 Stripe Checkout 测试渠道。Go 后端从订单读取金额，通过 MySQL Outbox 创建收银台，会用已验签的回调或主动对账确认支付和出票。默认启动仍提供模拟付款。
+- 默认提供模拟付款，支持成功出票、模拟拒付和超时释放。
 - Go CI 已加入构建、`go vet`、真实 MySQL／Redis 测试及 Chromium 桌面和手机视口购票回归。桌面回归会在重启应用和 MySQL 后核对原电子票。
-- 本地已验收模拟购票、空库启动、重启持久化与两组锁座压测。Stripe 托管收银台和真实沙箱回调需用有 INR 测试权限的 Stripe 沙箱联调。v1.0.0 发布待沙箱验收及 GitHub CI 通过。
+- 本地已验收模拟购票、空库启动、重启持久化与两组锁座压测。线上验收记录见 [v1.0 发布前验收](docs/roadmap/v1.0.md#发布前验收)。
 
 详见 [v1.0 验收计划和复跑记录](docs/roadmap/v1.0.md)及 [v1.0 变更日志](CHANGELOG.md)。
 
@@ -47,27 +47,7 @@ For the existing k6 script, pass `-e BASE_URL=http://127.0.0.1:8082` and the org
 
 应用、MySQL 和 Redis 的健康检查均通过。这轮手动验收覆盖了模拟拒付释放座位，以及付款、出票和验票成功的路径。
 
-后续步骤和验收条件见 [v1.0 下一阶段计划](docs/roadmap/v1.0.md#下一阶段计划)。
-
-### Stripe Checkout 沙箱联调
-
-1. 通过本地环境变量 `STRIPE_TEST_SECRET_KEY` 注入 Stripe 测试密钥。支持普通测试密钥 `sk_test_…`、受限测试密钥 `rk_test_…` 和 Stripe 临时沙箱密钥 `rkcs_test_…`。密钥需要能创建、读取和关闭 Checkout Session。
-2. 在另一个终端运行以下命令，用 Stripe CLI 显示的签名密钥设置 `STRIPE_WEBHOOK_SECRET`。
-
-   ```powershell
-   stripe listen --events checkout.session.completed,checkout.session.expired,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed --forward-to http://127.0.0.1:8082/api/webhooks/stripe
-   ```
-
-3. 设置 `STRIPE_RETURN_ORIGIN`、固定的 `JWT_SECRET`，然后重建并启动应用。使用独立数据库进行联调。使用自定义 HTTP 端口时，CLI 转发地址和回跳地址都用该端口。项目要求 Stripe 测试密钥，本地回跳可以使用 HTTP。
-
-   ```powershell
-   $env:STRIPE_RETURN_ORIGIN = 'http://127.0.0.1:8082'
-   docker compose up -d --build --wait
-   ```
-
-4. 登录 SeatLock、选座，然后点 **Pay with Stripe (test)**。使用 Stripe 提供的测试卡支付。在 **My bookings** 查看出票结果。另测支付后关闭浏览器，再登录查看票据，并回放同一通知验证只出票一次。超时关单和退款核对只使用测试交易。测试卡及沙箱行为见 [Stripe 测试指南](https://docs.stripe.com/testing)。
-
-出现支付长时间待确认时，可用 `docker compose logs --tail 150 app mysql redis` 查看问题。`stripe_checkouts.review_reason` 列记录需人工核对的情况，可用其中的 Session、PaymentIntent 与订单付款记录在 Stripe 测试后台核对。座位已释放后收到付款时，先在沙箱核查原交易，再按测试退款流程处理。升级时在启用 Stripe 前重建 Go 应用，让同一个数据库只连接新版支付 worker。
+Stripe Checkout 沙箱联调、退票和退款安排在 [v1.1 计划](docs/roadmap/v1.1.md)。
 
 ## Original Java edition
 
