@@ -6,6 +6,9 @@ const { chromium } = require('playwright');
 
 const baseURL = process.env.SEATLOCK_E2E_URL || 'http://127.0.0.1:8082';
 const mobile = process.env.SEATLOCK_E2E_MOBILE === '1';
+const organizerEmail = process.env.ADMIN_EMAIL;
+const organizerPassword = process.env.ADMIN_PASSWORD;
+const viewport = mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 };
 
 test('register, log in, reserve a seat, pay and view the issued ticket', { timeout: 180_000 }, async () => {
   const browser = await chromium.launch({ executablePath: process.env.SEATLOCK_E2E_BROWSER });
@@ -22,7 +25,7 @@ test('register, log in, reserve a seat, pay and view the issued ticket', { timeo
     await signup.locator('#grid a.ev:not(.soldout)').first().waitFor();
     await signup.close();
 
-    const page = await browser.newPage({ baseURL, viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 } });
+    const page = await browser.newPage({ baseURL, viewport });
     await page.goto('/login.html', { waitUntil: 'domcontentloaded' });
     await page.locator('#email').fill(email);
     await page.locator('#password').fill(password);
@@ -48,6 +51,41 @@ test('register, log in, reserve a seat, pay and view the issued ticket', { timeo
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.locator('.bk .stub img[src^="blob:"]').waitFor();
       assert.equal(await page.locator('.bk .stub .code').textContent(), code);
+    }
+
+    if (organizerEmail || organizerPassword) {
+      assert.ok(organizerEmail && organizerPassword, 'Configure both organizer credentials for the check-in test');
+      const qrImage = page.locator('.bk .stub img[src^="blob:"]');
+      const qrBytes = await qrImage.evaluate(async (image) => {
+        const response = await fetch(image.src);
+        return Array.from(new Uint8Array(await response.arrayBuffer()));
+      });
+      assert.ok(qrBytes.length > 0, 'Booking QR image should contain data');
+      const ticketCode = await page.locator('.bk .stub .code').textContent();
+
+      await page.goto('/checkin.html', { waitUntil: 'domcontentloaded' });
+      await page.getByText(/is not an organizer/).waitFor();
+      assert.equal(await page.locator('#scanner').isVisible(), false);
+
+      const scanner = await browser.newPage({ baseURL, viewport });
+      await scanner.goto('/checkin.html', { waitUntil: 'domcontentloaded' });
+      await scanner.locator('#email').fill(organizerEmail);
+      await scanner.locator('#password').fill(organizerPassword);
+      await scanner.locator('#login button[type="submit"]').click();
+      await scanner.getByText(/^Scanning as /).waitFor();
+      await scanner.locator('#photo').setInputFiles({
+        name: 'ticket.png',
+        mimeType: 'image/png',
+        buffer: Buffer.from(qrBytes),
+      });
+      await scanner.locator('#result.ADMITTED').waitFor();
+
+      await scanner.locator('#code').fill(ticketCode);
+      await scanner.locator('#manual button[type="submit"]').click();
+      await scanner.locator('#result.ALREADY_USED').waitFor();
+
+      await page.goto('/bookings.html', { waitUntil: 'domcontentloaded' });
+      await page.locator('.bk .stub.used .stamp').waitFor();
     }
   } finally {
     await browser.close();

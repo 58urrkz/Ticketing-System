@@ -18,6 +18,8 @@ jobs:
       SEATLOCK_TEST_MYSQL_DSN: 'seatlock:123456@tcp(127.0.0.1:13306)/seatlock'
       REDIS_ADDR: '127.0.0.1:16380'
       JWT_SECRET: 'seatlock-ci-browser-session'
+      ADMIN_EMAIL: organizer@seatlock.example
+      ADMIN_PASSWORD: seatlock-ci-browser-organizer
       SEATLOCK_GO_BUILD_IMAGE: golang:1.25-alpine
       SEATLOCK_GOPROXY: 'https://proxy.golang.org,direct'
     steps:
@@ -46,11 +48,11 @@ jobs:
         run: |
           npm install --prefix e2e --no-save --no-package-lock playwright@1.57.0
           ./e2e/node_modules/.bin/playwright install --with-deps chromium
-      - name: Run the purchase flow and verify persistence in Chromium
+      - name: Run checkout, ticket persistence and organizer check-in in Chromium
         env:
           SEATLOCK_E2E_RESTART: '1'
         run: node --test --test-concurrency=1 e2e/purchase.test.cjs e2e/stripe-checkout.test.cjs
-      - name: Run the purchase flow in a mobile viewport
+      - name: Run checkout and organizer check-in in a mobile viewport
         env:
           SEATLOCK_E2E_MOBILE: '1'
         run: node --test --test-concurrency=1 e2e/purchase.test.cjs e2e/stripe-checkout.test.cjs
