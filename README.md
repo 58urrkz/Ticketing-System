@@ -38,7 +38,7 @@ For the existing k6 script, pass `-e BASE_URL=http://127.0.0.1:8082` and the org
 
 ### Stripe Checkout 沙箱联调
 
-1. 在 Stripe 测试环境准备 `sk_test_…` 密钥，通过本地环境变量 `STRIPE_TEST_SECRET_KEY` 注入。
+1. 通过本地环境变量 `STRIPE_TEST_SECRET_KEY` 注入 Stripe 测试密钥。支持普通测试密钥 `sk_test_…`、受限测试密钥 `rk_test_…` 和 Stripe 临时沙箱密钥 `rkcs_test_…`。密钥需要能创建、读取和关闭 Checkout Session。
 2. 在另一个终端运行以下命令，用 Stripe CLI 显示的签名密钥设置 `STRIPE_WEBHOOK_SECRET`。
 
    ```powershell

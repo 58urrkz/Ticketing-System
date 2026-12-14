@@ -31,7 +31,9 @@ func newStripeClient(cfg *Config) (*stripeClient, error) {
 	if cfg.StripeKey == "" && cfg.StripeWebhookSecret == "" && cfg.StripeReturnOrigin == "" {
 		return nil, nil
 	}
-	if !strings.HasPrefix(cfg.StripeKey, "sk_test_") || !strings.HasPrefix(cfg.StripeWebhookSecret, "whsec_") {
+	testKey := strings.HasPrefix(cfg.StripeKey, "sk_test_") || strings.HasPrefix(cfg.StripeKey, "rk_test_") ||
+		strings.HasPrefix(cfg.StripeKey, "rkcs_test_")
+	if !testKey || !strings.HasPrefix(cfg.StripeWebhookSecret, "whsec_") {
 		return nil, errors.New("Stripe requires a test secret key and a webhook signing secret")
 	}
 	origin, err := url.Parse(cfg.StripeReturnOrigin)

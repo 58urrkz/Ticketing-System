@@ -82,7 +82,7 @@ func TestMySQLStripeCheckout(t *testing.T) {
 		t.Fatal(err)
 	}
 	app, ctx := configuredIntegrationApp(t, func(cfg *Config) {
-		cfg.StripeKey, cfg.StripeWebhookSecret = "sk_test_local", webhookSecret
+		cfg.StripeKey, cfg.StripeWebhookSecret = "rkcs_test_local", webhookSecret
 		cfg.StripeReturnOrigin = "http://127.0.0.1:8082"
 		cfg.stripeTransport = stripeTestTransport{target}
 	})
