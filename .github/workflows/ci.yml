@@ -49,11 +49,11 @@ jobs:
       - name: Run the purchase flow and verify persistence in Chromium
         env:
           SEATLOCK_E2E_RESTART: '1'
-        run: node --test e2e/purchase.test.cjs
+        run: node --test --test-concurrency=1 e2e/purchase.test.cjs e2e/stripe-checkout.test.cjs
       - name: Run the purchase flow in a mobile viewport
         env:
           SEATLOCK_E2E_MOBILE: '1'
-        run: node --test e2e/purchase.test.cjs
+        run: node --test --test-concurrency=1 e2e/purchase.test.cjs e2e/stripe-checkout.test.cjs
       - name: Show Compose logs on failure
         if: failure()
         run: docker compose logs --no-color --tail 150

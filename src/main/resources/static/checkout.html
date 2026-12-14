@@ -184,9 +184,14 @@
         ? 'Waiting for Stripe to confirm the test payment.'
         : 'Your seats are reserved while Stripe Checkout is active.';
       const url = payment.checkoutUrl;
-      if (!url || params.get('stripe') === 'success' || checkoutAction.childElementCount) continue;
+      if (!url || params.get('stripe') === 'success') {
+        checkoutAction.replaceChildren();
+        continue;
+      }
       if (openCheckout) { location.assign(url); return; }
-      checkoutAction.append(h('a', { class: 'btn btn-primary', href: url }, 'Continue to Stripe Checkout'));
+      if (checkoutAction.firstElementChild?.getAttribute('href') !== url) {
+        checkoutAction.replaceChildren(h('a', { class: 'btn btn-primary', href: url }, 'Continue to Stripe Checkout'));
+      }
     }
     $('view').replaceChildren(h('div', { class: 'card done' }, h('h2', { text: 'Still processing' }),
       h('p', { class: 'muted', text: 'Your payment is taking longer than usual. Check My bookings in a minute.' }),
