@@ -29,6 +29,7 @@ func TestMySQLStripeCheckout(t *testing.T) {
 	runID := fmt.Sprintf("%x", time.Now().UnixNano())
 	var mu sync.Mutex
 	sessions := make(map[string]stripeSession)
+	created := make(map[string]stripeSession)
 	refs := make(map[string]string)
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
@@ -55,8 +56,9 @@ func TestMySQLStripeCheckout(t *testing.T) {
 				refs[ref] = id
 				sessions[id] = stripeSession{ID: id, Reference: ref, Currency: "inr", Amount: amount,
 					Mode: "payment", Status: "open", Payment: "unpaid", URL: "https://checkout.stripe.com/c/pay/" + id}
+				created[id] = sessions[id]
 			}
-			session = sessions[id]
+			session = created[id]
 		} else {
 			id := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, endpoint+"/"), "/expire")
 			session = sessions[id]
@@ -186,7 +188,13 @@ func TestMySQLStripeCheckout(t *testing.T) {
 	awaitState(t, ctx, app, order.ID, "CONFIRMED")
 
 	order, checkout, session = start(2)
-	checkout.closeAfter = time.Now().Add(-time.Second)
+	if _, err := app.db.ExecContext(ctx, "UPDATE stripe_checkouts SET close_after=UTC_TIMESTAMP(6)-INTERVAL 1 SECOND WHERE payment_id=?", checkout.paymentID); err != nil {
+		t.Fatal(err)
+	}
+	checkout, err = app.stripeCheckoutByPayment(ctx, checkout.paymentID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := app.processStripeCheckout(ctx, checkout); err != nil {
 		t.Fatal(err)
 	}
@@ -205,5 +213,37 @@ func TestMySQLStripeCheckout(t *testing.T) {
 	}
 	if err := app.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM tickets WHERE booking_id=?", order.ID).Scan(&ticketCount); err != nil || ticketCount != 0 {
 		t.Fatalf("unallocated reservation acquired a ticket: %d %v", ticketCount, err)
+	}
+
+	// Reproduce a lost response before SeatLock saved the Session ID, followed
+	// by an older create response and a conflicting expire request from Stripe.
+	order, checkout, session = start(3)
+	markPaid(session, "pi_SeatLockAfterLostResponse")
+	if _, err := app.db.ExecContext(ctx, "UPDATE stripe_checkouts SET session_id=NULL, close_after=UTC_TIMESTAMP(6)-INTERVAL 1 SECOND WHERE payment_id=?", checkout.paymentID); err != nil {
+		t.Fatal(err)
+	}
+	checkout, err = app.stripeCheckoutByPayment(ctx, checkout.paymentID)
+	if err != nil || checkout.sessionID.Valid {
+		t.Fatalf("expected an unrecorded checkout after the lost response: %+v %v", checkout, err)
+	}
+	if err := app.processStripeCheckout(ctx, checkout); err == nil {
+		t.Fatal("expected the already-completed Checkout Session to refuse expiration")
+	}
+	var savedSession string
+	var hasCheckoutURL bool
+	if err := app.db.QueryRowContext(ctx, "SELECT COALESCE(session_id,''),checkout_url IS NOT NULL FROM stripe_checkouts WHERE payment_id=?", checkout.paymentID).
+		Scan(&savedSession, &hasCheckoutURL); err != nil || savedSession != session.ID || hasCheckoutURL {
+		t.Fatalf("expected Session ID for retry and no payment link: %q %v %v", savedSession, hasCheckoutURL, err)
+	}
+	awaitState(t, ctx, app, order.ID, "PAYMENT_PENDING")
+	if _, err := app.db.ExecContext(ctx, "UPDATE stripe_checkouts SET next_check_at=UTC_TIMESTAMP(6) WHERE payment_id=?", checkout.paymentID); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.reconcileStripe(ctx); err != nil {
+		t.Fatal(err)
+	}
+	awaitState(t, ctx, app, order.ID, "CONFIRMED")
+	if err := app.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM tickets WHERE booking_id=?", order.ID).Scan(&ticketCount); err != nil || ticketCount != 1 {
+		t.Fatalf("reconciliation after failed expiration issued %d tickets: %v", ticketCount, err)
 	}
 }

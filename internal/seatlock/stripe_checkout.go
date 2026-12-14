@@ -143,6 +143,11 @@ func (a *App) processStripeCheckout(ctx context.Context, checkout stripeCheckout
 		return errStripeMismatch
 	}
 	if session.Status == "open" && !time.Now().Before(checkout.closeAfter) {
+		// Save the Session ID before expiration so a failed call can be reconciled
+		// with a GET, even when Create replayed its original open response.
+		if err := a.applyStripeSession(ctx, checkout, session, ""); err != nil {
+			return err
+		}
 		closed, err := a.stripe.expire(ctx, session.ID)
 		if err != nil {
 			return err
@@ -254,11 +259,13 @@ func updateUnpaidStripeSession(ctx context.Context, tx *sql.Tx, checkout stripeC
 	var reason any
 	switch {
 	case session.Status == "open" && session.Payment == "unpaid":
-		link, err := stripeHostedURL(session)
-		if err != nil {
-			return 0, err
+		if time.Now().Before(checkout.closeAfter) {
+			link, err := stripeHostedURL(session)
+			if err != nil {
+				return 0, err
+			}
+			hostedURL = link
 		}
-		hostedURL = link
 	case session.Status == "expired" && session.Payment == "unpaid":
 	default:
 		reason = "Stripe payment status requires reconciliation"
