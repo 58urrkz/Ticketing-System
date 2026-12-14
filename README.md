@@ -36,6 +36,19 @@ For the existing k6 script, pass `-e BASE_URL=http://127.0.0.1:8082` and the org
 
 详见 [v1.0 验收计划和复跑记录](docs/roadmap/v1.0.md)及 [v1.0 变更日志](CHANGELOG.md)。
 
+### 本地手动验收（2026-12-14）
+
+在 [38082 验收站](http://127.0.0.1:38082/)从空库复验，验收数据写入 `127.0.0.1:33306` 的 `seatlock` 库。以下时间均为北京时间。
+
+| 订单 | 操作 | 已核对的结果 |
+| --- | --- | --- |
+| #1 · A 排 1 座 · 20:46:45 | 模拟银行卡拒付 | 支付 `FAILED`，订单 `CANCELLED`，座位恢复 `AVAILABLE`，未出票 |
+| #2 · A 排 6 座 · 20:46:54 | 模拟付款成功后由主办方验票 | 支付 `SUCCEEDED`，订单 `CONFIRMED`，共出票 1 张，20:50:19 核销后为 `USED` |
+
+应用、MySQL 和 Redis 的健康检查均通过。这轮手动验收覆盖了模拟拒付释放座位，以及付款、出票和验票成功的路径。
+
+后续步骤和验收条件见 [v1.0 下一阶段计划](docs/roadmap/v1.0.md#下一阶段计划)。
+
 ### Stripe Checkout 沙箱联调
 
 1. 通过本地环境变量 `STRIPE_TEST_SECRET_KEY` 注入 Stripe 测试密钥。支持普通测试密钥 `sk_test_…`、受限测试密钥 `rk_test_…` 和 Stripe 临时沙箱密钥 `rkcs_test_…`。密钥需要能创建、读取和关闭 Checkout Session。
