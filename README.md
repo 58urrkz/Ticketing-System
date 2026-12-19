@@ -2,15 +2,31 @@
   <img src="./assets/readme/hero.svg" width="100%" alt="SeatLock: Thousands of buyers. One seat. Zero double-bookings.">
 </p>
 
-## Run the Go edition
+## SeatLock 购票系统
 
-This checkout includes a Go and Gin backend backed by MySQL 8.4 and Redis. It embeds the original SeatLock HTML, CSS and JavaScript directly from `src/main/resources/static`.
+SeatLock 支持演出浏览、选座、模拟支付、电子票和主办方验票。当前默认后端是 Go 1.25 + Gin，使用 MySQL 8.4 和 Redis，并直接提供原有 HTML、CSS 和 JavaScript 页面。
+
+### 本地启动
+
+启动 Docker Desktop，在仓库根目录执行。
 
 ```powershell
 docker compose up -d --build --wait
 ```
 
-Open [SeatLock at port 8082](http://127.0.0.1:8082/) and create a demo account. The [concurrency demo](http://127.0.0.1:8082/demo.html) uses the same backend. The default stack includes the five demo events and processes simulated payments from the MySQL outbox. MySQL data lives in a project-specific volume, and MySQL and Redis are published on localhost. The root Dockerfile also builds Go. See [DEPLOY.md](DEPLOY.md) for hosted deployment. The original Java setup is available through the separate `docker-compose.java.yml` file.
+打开 [购票首页](http://127.0.0.1:8082/)，注册普通账号后，选择演出和座位，完成模拟支付，再到「我的预订」查看电子票。[健康检查](http://127.0.0.1:8082/actuator/health) · [并发演示](http://127.0.0.1:8082/demo.html)
+
+| 服务 | 默认本机地址 | 连接信息 |
+| --- | --- | --- |
+| SeatLock | `127.0.0.1:8082` | Go 后端与购票页面 |
+| MySQL | `127.0.0.1:13306` | 数据库 `seatlock`，用户 `seatlock`，密码由 `SEATLOCK_MYSQL_PASSWORD` 控制 |
+| Redis | `127.0.0.1:16380` | 本地 Compose 实例 |
+
+以上端口是默认值，可分别通过 `SEATLOCK_HTTP_PORT`、`SEATLOCK_MYSQL_PORT` 和 `SEATLOCK_REDIS_PORT` 覆盖。使用 `docker compose logs -f app` 查看应用日志，使用 `docker compose down` 停止服务并保留 MySQL 数据卷。
+
+### Go 构建与部署
+
+`compose.yaml`、GitHub 镜像发布和 Render 部署共用根目录的 Go `Dockerfile`。Render 部署需要可连接的 MySQL 和 Redis，配置示例见 [部署指南](DEPLOY.md)。旧 Java 代码和独立配置见本页末尾的归档说明。
 
 For Kafka-backed payments, start the broker with the optional profile and pass its Compose address to the app:
 
@@ -49,7 +65,12 @@ For the existing k6 script, pass `-e BASE_URL=http://127.0.0.1:8082` and the org
 
 Stripe Checkout 沙箱联调、退票和退款安排在 [v1.1 计划](docs/roadmap/v1.1.md)。
 
-## Original Java edition
+## 原版 Java 归档
+
+<details>
+<summary>展开原版 Java 文档（Spring Boot、PostgreSQL 与旧演示）</summary>
+
+以下内容记录上游 Java 版本。这里的 8080 端口、线上演示、Maven 命令和 AWS 架构均属于原版。当前 Go 版请使用本页的「本地启动」和「Go 构建与部署」。
 
 <p align="center">
   <img src="https://img.shields.io/badge/Java_21-E8B04B?style=for-the-badge" alt="Java 21"> <img src="https://img.shields.io/badge/Spring_Boot_4.1-E8B04B?style=for-the-badge" alt="Spring Boot 4.1"> <img src="https://img.shields.io/badge/PostgreSQL_16-E8B04B?style=for-the-badge" alt="PostgreSQL 16"> <img src="https://img.shields.io/badge/Redis_7-E8B04B?style=for-the-badge" alt="Redis 7"> <img src="https://img.shields.io/badge/Kafka_4.1-E8B04B?style=for-the-badge" alt="Kafka 4.1"> <img src="https://img.shields.io/badge/k6-E8B04B?style=for-the-badge" alt="k6">
@@ -490,3 +511,5 @@ Locking strategies, consistency choices, failure handling and known limitations 
 <p align="center">
   <img src="./assets/readme/footer.svg" width="100%" alt="No seat is ever held by two bookings at the same time. Built by Hemashree.">
 </p>
+
+</details>
