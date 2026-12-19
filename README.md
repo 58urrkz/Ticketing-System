@@ -10,7 +10,7 @@ This checkout includes a Go and Gin backend backed by MySQL 8.4 and Redis. It em
 docker compose up -d --build --wait
 ```
 
-Open [SeatLock at port 8082](http://127.0.0.1:8082/) and create a demo account. The [concurrency demo](http://127.0.0.1:8082/demo.html) uses the same backend. The default stack includes the five demo events and processes simulated payments from the MySQL outbox. MySQL data lives in a project-specific volume, and MySQL and Redis are published on localhost. The original Java setup is available through `docker-compose.java.yml`.
+Open [SeatLock at port 8082](http://127.0.0.1:8082/) and create a demo account. The [concurrency demo](http://127.0.0.1:8082/demo.html) uses the same backend. The default stack includes the five demo events and processes simulated payments from the MySQL outbox. MySQL data lives in a project-specific volume, and MySQL and Redis are published on localhost. The root Dockerfile also builds Go. See [DEPLOY.md](DEPLOY.md) for hosted deployment. The original Java setup is available through the separate `docker-compose.java.yml` file.
 
 For Kafka-backed payments, start the broker with the optional profile and pass its Compose address to the app:
 

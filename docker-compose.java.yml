@@ -54,7 +54,9 @@ services:
   app:
     # "pull" downloads the published image from GitHub Packages; "up --build" builds it from source instead
     image: ghcr.io/hemashreevi/seatlock:latest
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile.java
     container_name: seatlock-app
     profiles: ["app"]
     ports:

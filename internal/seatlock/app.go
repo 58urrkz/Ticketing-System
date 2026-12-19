@@ -27,14 +27,14 @@ import (
 var schema string
 
 type Config struct {
-	Listen, DSN, RedisAddr, RedisPassword, JWTSecret   string
-	LockingStrategy                                    string
-	KafkaBrokers                                       []string
-	AdminEmail, AdminPassword                          string
-	StripeKey, StripeWebhookSecret, StripeReturnOrigin string
-	Demo, RateLimit                                    bool
-	HoldTTL                                            time.Duration
-	stripeTransport                                    http.RoundTripper
+	Listen, DSN, RedisAddr, RedisPassword, RedisURL, JWTSecret string
+	LockingStrategy                                            string
+	KafkaBrokers                                               []string
+	AdminEmail, AdminPassword                                  string
+	StripeKey, StripeWebhookSecret, StripeReturnOrigin         string
+	Demo, RateLimit                                            bool
+	HoldTTL                                                    time.Duration
+	stripeTransport                                            http.RoundTripper
 }
 
 func ConfigFromEnv() Config {
@@ -44,6 +44,7 @@ func ConfigFromEnv() Config {
 		DSN:                 env("MYSQL_DSN", "seatlock:123456@tcp(127.0.0.1:13306)/seatlock"),
 		RedisAddr:           env("REDIS_ADDR", "127.0.0.1:16380"),
 		RedisPassword:       os.Getenv("REDIS_PASSWORD"),
+		RedisURL:            os.Getenv("REDIS_URL"),
 		JWTSecret:           os.Getenv("JWT_SECRET"),
 		LockingStrategy:     strings.ToUpper(env("LOCKING_STRATEGY", "PESSIMISTIC")),
 		KafkaBrokers:        brokers,
@@ -98,6 +99,13 @@ func Open(parent context.Context, cfg Config, static fs.FS) (*App, error) {
 		dsn.Params = make(map[string]string)
 	}
 	dsn.Params["time_zone"] = "'+00:00'"
+	redisOptions := &redis.Options{Addr: cfg.RedisAddr, Password: cfg.RedisPassword}
+	if cfg.RedisURL != "" {
+		redisOptions, err = redis.ParseURL(cfg.RedisURL)
+		if err != nil {
+			return nil, errors.New("invalid REDIS_URL")
+		}
+	}
 	db, err := sql.Open("mysql", dsn.FormatDSN())
 	if err != nil {
 		return nil, err
@@ -105,7 +113,7 @@ func Open(parent context.Context, cfg Config, static fs.FS) (*App, error) {
 	db.SetMaxOpenConns(30)
 	db.SetMaxIdleConns(10)
 	db.SetConnMaxLifetime(5 * time.Minute)
-	cache := redis.NewClient(&redis.Options{Addr: cfg.RedisAddr, Password: cfg.RedisPassword})
+	cache := redis.NewClient(redisOptions)
 	ctx, cancel := context.WithCancel(parent)
 	app := &App{config: cfg, db: db, redis: cache, static: static, cancel: cancel, stripe: stripe}
 	if err := app.initialize(ctx); err != nil {

@@ -48,7 +48,7 @@ services:
   app:
     build:
       context: .
-      dockerfile: go.Dockerfile
+      dockerfile: Dockerfile
       args:
         GO_BUILD_IMAGE: ${SEATLOCK_GO_BUILD_IMAGE:-mirror.gcr.io/library/golang:1.25-alpine}
         GOPROXY: ${SEATLOCK_GOPROXY:-https://goproxy.cn|https://proxy.golang.org}
