@@ -1,20 +1,16 @@
-# Compile the Go backend and embed the original SeatLock pages.
-ARG GO_BUILD_IMAGE=golang:1.25-alpine
-FROM ${GO_BUILD_IMAGE} AS build
-WORKDIR /src
-ARG GOPROXY=https://proxy.golang.org,direct
-ENV GOPROXY=${GOPROXY}
+FROM golang:1.25-alpine AS builder
+WORKDIR /workspace
 COPY go.mod go.sum ./
 RUN go mod download
 COPY main.go ./
-COPY internal ./internal
-COPY src/main/resources/static ./src/main/resources/static
-RUN CGO_ENABLED=0 go build -trimpath -o /seatlock .
+COPY internal internal
+COPY web web
+RUN CGO_ENABLED=0 go build -trimpath -o /out/seatnote .
 
-FROM scratch
-COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
-COPY --from=build /seatlock /seatlock
+FROM alpine:3.23
+RUN apk add --no-cache ca-certificates
+COPY --from=builder /out/seatnote /usr/local/bin/seatnote
 USER 65532:65532
 EXPOSE 8082
-HEALTHCHECK --interval=5s --timeout=3s --start-period=15s CMD ["/seatlock", "--healthcheck", "http://127.0.0.1:8082/actuator/health"]
-ENTRYPOINT ["/seatlock"]
+HEALTHCHECK --interval=6s CMD ["seatnote","--healthcheck","http://127.0.0.1:8082/actuator/health"]
+ENTRYPOINT ["seatnote"]

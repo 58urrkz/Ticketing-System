@@ -1,42 +1,7 @@
-HELP.md
-target/
-.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
-
-### STS ###
-.apt_generated
-.classpath
-.factorypath
-.project
-.settings
-.springBeans
-.sts4-cache
-
-### IntelliJ IDEA ###
-.idea
-*.iws
-*.iml
-*.ipr
-
-### NetBeans ###
-/nbproject/private/
-/nbbuild/
-/dist/
-/nbdist/
-/.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
-
-### VS Code ###
-.vscode/
-
-### Local deployment overrides (contain secrets) ###
-docker-compose.override.yml
-
-/e2e/node_modules/
-
-.env
-.env.*
-!.env.example
+/seatnote
+/seatnote.exe
+/.env
+/.env.*
+/node_modules/
+/test-results/
+/playwright-report/

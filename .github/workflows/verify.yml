@@ -1,0 +1,46 @@
+name: Validate SeatNote
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    services:
+      database:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: seatnote_test
+          MYSQL_USER: seatnote
+          MYSQL_PASSWORD: seatnote-ci
+          MYSQL_ROOT_PASSWORD: seatnote-ci-root
+        ports: ["3306:3306"]
+        options: --health-cmd="mysqladmin ping" --health-interval=5s --health-timeout=4s --health-retries=25
+      cache:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd="redis-cli ping" --health-interval=5s --health-timeout=4s --health-retries=15
+    env:
+      MYSQL_DSN: seatnote:seatnote-ci@tcp(127.0.0.1:3306)/seatnote_test
+      SEATLOCK_TEST_MYSQL_DSN: seatnote:seatnote-ci@tcp(127.0.0.1:3306)/seatnote_test
+      REDIS_ADDR: 127.0.0.1:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: go test ./... && go vet ./... && go build -o /tmp/seatnote .
+      - run: npm ci && npx playwright install --with-deps chromium
+      - name: Browser checkout and check-in
+        env:
+          ADMIN_EMAIL: organizer@example.test
+          ADMIN_PASSWORD: demo-only-Password123
+        run: |
+          /tmp/seatnote > /tmp/seatnote.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true; cat /tmp/seatnote.log' EXIT
+          for i in $(seq 1 35); do curl -fsS http://127.0.0.1:8082/actuator/health && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8082/actuator/health
+          npm test

@@ -1,4 +1,4 @@
-module seatlock
+module seatnote
 
 go 1.25.0
 

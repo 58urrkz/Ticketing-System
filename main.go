@@ -13,10 +13,10 @@ import (
 	"syscall"
 	"time"
 
-	"seatlock/internal/seatlock"
+	"seatnote/internal/seatnote"
 )
 
-//go:embed src/main/resources/static
+//go:embed web
 var pages embed.FS
 
 func main() {
@@ -34,18 +34,18 @@ func run() error {
 		}
 		defer response.Body.Close()
 		if response.StatusCode != http.StatusOK {
-			return errors.New("SeatLock is unhealthy")
+			return errors.New("SeatNote is unhealthy")
 		}
 		return nil
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	static, err := fs.Sub(pages, "src/main/resources/static")
+	static, err := fs.Sub(pages, "web")
 	if err != nil {
 		return err
 	}
-	app, err := seatlock.Open(ctx, seatlock.ConfigFromEnv(), static)
+	app, err := seatnote.Open(ctx, seatnote.ConfigFromEnv(), static)
 	if err != nil {
 		return err
 	}
@@ -60,7 +60,7 @@ func run() error {
 	}
 	errs := make(chan error, 1)
 	go func() { errs <- server.ListenAndServe() }()
-	log.Printf("SeatLock Go listening on %s", server.Addr)
+	log.Printf("SeatNote Go listening on %s", server.Addr)
 
 	select {
 	case <-ctx.Done():

@@ -1,0 +1,11 @@
+{
+  "name": "seatnote-browser-tests",
+  "private": true,
+  "scripts": {
+    "test": "node --test e2e/*.test.cjs",
+    "test:fixture": "node e2e/fixture.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.57.0"
+  }
+}

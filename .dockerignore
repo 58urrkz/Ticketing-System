@@ -1,10 +1,6 @@
-target/
-.git/
-.idea/
-.vscode/
-*.iml
-load-test/
-observability/
-
+.git
 .env
 .env.*
+node_modules
+test-results
+*.zip
